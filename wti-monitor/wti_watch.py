@@ -3,10 +3,8 @@
 """
 WTI 原油 15 分钟抓取 + 中国交易所关键时点标注
 =================================================
-数据源 : 东方财富 NYMEX 原油主连 (CL00Y, secid=102.CL00Y)
-         - 15 分钟 K 线 (push2his.eastmoney.com)
-         - 实时快照    (push2.eastmoney.com)
-         备用: 新浪财经 hf_CL (hq.sinajs.cn)
+数据源 : 15 分钟 K 线 — 东方财富 NYMEX 原油主连 (CL00Y, secid=102.CL00Y, push2his.eastmoney.com)
+         实时快照    — 新浪 hf_CL → 腾讯 hf_CL → 东方财富实时 → 东方财富延时（见 QUOTE_SOURCES）
 输出   : data/wti_15m.csv            合并后的 15 分钟 K 线（保留 60 天）
          data/latest.json          最近一次快照
          data/fetch_log.csv        每次抓取日志
@@ -52,12 +50,14 @@ DASHBOARD_URL = "http://%s:%d/dashboard.html" % (SERVE_HOST, SERVE_PORT)
 CST = timezone(timedelta(hours=8))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
-QUOTE_URL = ("https://push2.eastmoney.com/api/qt/stock/get?secid=102.CL00Y"
-             "&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f86,f169,f170")
+EM_QUOTE_PATH = ("/api/qt/stock/get?secid=102.CL00Y"
+                 "&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f86,f169,f170")
 KLINE_URL = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=102.CL00Y"
              "&klt=15&fqt=0&lmt=700&end=20500101"
              "&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61")
 SINA_URL = "https://hq.sinajs.cn/list=hf_CL"
+TENCENT_URL = "https://qt.gtimg.cn/q=hf_CL"
+EM_DELAY_HOST = "https://push2delay.eastmoney.com"
 
 # 中国期货交易所关键时点（北京时间）
 # time, 事件, 分组(day/night/cffex), 图表标注(mark), 表格强调(key), 归属(day=当日日盘 / night=当日夜盘 / prev=前一日夜盘延续)
@@ -112,35 +112,18 @@ def _px(d: dict, key: str):
         return None
 
 
-def _quote_from_sina() -> dict:
-    raw = http_get(SINA_URL, "https://finance.sina.com.cn").decode("gbk", "replace")
+def _quote_from_sina_like(url: str, referer: str, source: str) -> dict:
+    """新浪 / 腾讯外盘期货简版报价（GBK CSV 串）：0 最新 4 高 5 低 6 时间 7 昨结 8 开 12 日期。"""
+    raw = http_get(url, referer).decode("gbk", "replace")
     m = re.search(r'"([^"]*)"', raw)
     if not m:
-        raise RuntimeError("sina: empty payload")
+        raise RuntimeError("%s: empty payload" % source)
     f = m.group(1).split(",")
     price = float(f[0])
     prev = float(f[7]) if f[7] else None
     dt = datetime.strptime(f[12] + " " + f[6], "%Y-%m-%d %H:%M:%S").replace(tzinfo=CST)
     return {
-        "source": "新浪财经", "price": price,
-        "high": float(f[4]), "low": float(f[5]), "open": float(f[8]), "prev_settle": prev,
-        "change": round(price - prev, 2) if prev else None,
-        "pct": round((price - prev) / prev * 100, 2) if prev else None,
-        "volume": None, "quote_ts": dt,
-    }
-
-
-def _quote_from_tencent() -> dict:
-    raw = http_get("https://qt.gtimg.cn/q=hf_CL", "https://gu.qq.com/").decode("gbk", "replace")
-    m = re.search(r'"([^"]*)"', raw)
-    if not m:
-        raise RuntimeError("tencent: empty payload")
-    f = m.group(1).split(",")
-    price = float(f[0])
-    prev = float(f[7]) if len(f) > 7 and f[7] else None
-    dt = datetime.strptime(f[12] + " " + f[6], "%Y-%m-%d %H:%M:%S").replace(tzinfo=CST)
-    return {
-        "source": "腾讯财经", "price": price,
+        "source": source, "price": price,
         "high": float(f[4]), "low": float(f[5]), "open": float(f[8]), "prev_settle": prev,
         "change": round(price - prev, 2) if prev else None,
         "pct": round((price - prev) / prev * 100, 2) if prev else None,
@@ -149,9 +132,7 @@ def _quote_from_tencent() -> dict:
 
 
 def _quote_from_eastmoney(host: str = "https://push2.eastmoney.com") -> dict:
-    raw = http_get(host + "/api/qt/stock/get?secid=102.CL00Y"
-                   "&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60,f86,f169,f170",
-                   "https://quote.eastmoney.com/").decode("utf-8", "replace")
+    raw = http_get(host + EM_QUOTE_PATH, "https://quote.eastmoney.com/").decode("utf-8", "replace")
     d = (json.loads(raw) or {}).get("data") or {}
     if d.get("f43") in (None, "-"):
         raise RuntimeError("eastmoney: no data")
@@ -165,19 +146,26 @@ def _quote_from_eastmoney(host: str = "https://push2.eastmoney.com") -> dict:
     }
 
 
+# 实时快照数据源，按优先级依次尝试
+QUOTE_SOURCES = (
+    ("sina", lambda: _quote_from_sina_like(SINA_URL, "https://finance.sina.com.cn", "新浪财经")),
+    ("tencent", lambda: _quote_from_sina_like(TENCENT_URL, "https://gu.qq.com/", "腾讯财经")),
+    ("eastmoney", lambda: _quote_from_eastmoney()),
+    ("eastmoney-delay", lambda: _quote_from_eastmoney(EM_DELAY_HOST)),
+)
+
+
 def fetch_quote() -> dict:
     """依次尝试 新浪 → 腾讯 → 东方财富(主站) → 东方财富(延时)，任一成功即返回。"""
     errs = []
-    for name, fn in (("sina", _quote_from_sina), ("tencent", _quote_from_tencent),
-                     ("eastmoney", _quote_from_eastmoney),
-                     ("eastmoney-delay", lambda: _quote_from_eastmoney("https://push2delay.eastmoney.com"))):
+    for name, fn in QUOTE_SOURCES:
         try:
             q = fn()
             if not q.get("price"):
                 raise RuntimeError("no price")
             if q.get("volume") is None:
                 try:
-                    q["volume"] = _quote_from_eastmoney("https://push2delay.eastmoney.com").get("volume")
+                    q["volume"] = _quote_from_eastmoney(EM_DELAY_HOST).get("volume")
                 except Exception:  # noqa: BLE001
                     pass
             return q
@@ -503,12 +491,16 @@ def ensure_server() -> bool:
 # main
 # --------------------------------------------------------------------------- #
 def main() -> int:
-    if "--serve" in sys.argv:
+    args = set(sys.argv[1:])
+    if "-h" in args or "--help" in args:
+        print(__doc__.strip())
+        return 0
+    if "--serve" in args:
         serve()
         return 0
 
     now = datetime.now(CST)
-    if "--force" not in sys.argv:
+    if "--force" not in args:
         try:
             if not session_open(now, load_holidays()):
                 print("SKIP market closed %s" % now.strftime("%Y-%m-%d %H:%M"))

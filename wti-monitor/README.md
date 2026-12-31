@@ -117,7 +117,9 @@ data/dashboard_data.json       # 看板完整数据（bars / keypoints / session
 
 说明：依赖 FtAi 处于运行状态；FtAi 未运行期间错过的运行不会补跑，下一次到点继续。脚本无状态，每次都会抓取最近约 700 根 15 分钟 K 线并合并进 `data/wti_15m.csv`，所以不会丢数据。
 
-### 备选：Windows 计划任务（不想依赖 FtAi 时）
+### 备选：Windows 计划任务（保留方案）
+
+> 说明：当前本机**未注册**该任务（改用上面的 FtAi 定时任务时已删除 `WTI_15min_Monitor`）；需要不依赖 FtAi 的方案时按下面命令重新注册即可，脚本内的交易时段检查同样生效，休市时会 `SKIP` 跳过。
 
 ```powershell
 # 在项目目录下执行；自动取当前 python 与 wti_watch.py 的绝对路径
