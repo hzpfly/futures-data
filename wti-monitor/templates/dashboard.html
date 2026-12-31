@@ -199,7 +199,7 @@ footer b{color:var(--muted);font-weight:600}
   <footer>
     <b>数据源</b>　15 分钟 K 线：东方财富 NYMEX 原油主连（CL00Y）；实时快照：新浪财经 hf_CL（备用：腾讯财经、东方财富）。所有时间均为北京时间（CST）。<br>
     <b>说明</b>　关键时点为国内期货交易所交易时间：商品日盘 09:00–11:30、13:30–15:00，夜盘 21:00 起（多数品种 23:00 收，有色 01:00 收，贵金属 / 原油 02:30 收）；中金所股指 09:30–11:30、13:00–15:00，国债至 15:15。红涨绿跌为国内习惯。<br>
-    <b>更新</b>　每 15 分钟自动抓取（Windows 计划任务 WTI_15min_Monitor），本页每 2 分钟自动刷新；最近抓取 <span id="upd"></span>（快照来源 <span id="src"></span>）。<br>
+    <b>更新</b>　每 15 分钟自动抓取（FtAi 定时任务「WTI 行情抓取（每15分钟）」），本页每 2 分钟自动刷新；最近抓取 <span id="upd"></span>（快照来源 <span id="src"></span>）。<br>
     <b>文件</b>　历史数据 data/wti_15m.csv · 抓取日志 data/fetch_log.csv · 脚本 wti_watch.py
   </footer>
 </div>
@@ -265,7 +265,7 @@ footer b{color:var(--muted);font-weight:600}
 
     var noticeText = M.notice || '';
     if (Date.now() - M.updated_ts > 45 * 60000) {
-      noticeText = '数据已超过 45 分钟未更新（' + (M.updated || '') + '），请检查计划任务 WTI_15min_Monitor 是否在运行。' + (noticeText ? ' ' + noticeText : '');
+      noticeText = '数据已超过 45 分钟未更新（' + (M.updated || '') + '），请检查 FtAi 定时任务「WTI 行情抓取（每15分钟）」是否在运行。' + (noticeText ? ' ' + noticeText : '');
     }
     if (noticeText) {
       var n = $('#notice');
