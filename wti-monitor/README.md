@@ -97,9 +97,10 @@ data/dashboard_data.json       # 看板完整数据（bars / keypoints / session
 注册任务（每分钟对齐到 :01 / :16 / :31 / :46，每次抓取在 15 分钟 K 线收盘后 1 分钟）：
 
 ```powershell
-schtasks /Create /TN "WTI_15min_Monitor" ^
-  /TR "\"C:\msys64\mingw64\bin\python.exe\" \"D:\Futures\wti\wti_watch.py\"" ^
-  /SC MINUTE /MO 15 /ST 00:01 /F
+# 在项目目录下执行；自动取当前 python 与 wti_watch.py 的绝对路径
+$py = (Get-Command python).Source
+$script = Join-Path $PWD "wti_watch.py"
+schtasks /Create /TN "WTI_15min_Monitor" /TR "`"$py`" `"$script`"" /SC MINUTE /MO 15 /ST 00:01 /F
 ```
 
 管理：
