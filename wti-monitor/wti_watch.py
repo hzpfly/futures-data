@@ -12,17 +12,22 @@ WTI 原油 15 分钟抓取 + 中国交易所关键时点标注
          data/fetch_log.csv        每次抓取日志
          data/dashboard_data.json  看板数据
          dashboard.html            自包含看板（数据内嵌）
-用法   : python wti_watch.py         抓取一次并重生成看板
+用法   : python wti_watch.py         抓取一次并重生成看板（自动确保本地静态服务在跑）
+         python wti_watch.py --serve 仅启动本地静态服务 http://127.0.0.1:8765/
 """
 from __future__ import annotations
 
 import bisect
 import csv
+import functools
+import http.server
 import json
 import re
 import shutil
+import socket
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
@@ -37,6 +42,10 @@ PAYLOAD_PATH = DATA_DIR / "dashboard_data.json"
 HOLIDAY_PATH = BASE / "calendar" / "cn_holidays.json"
 TEMPLATE_PATH = BASE / "templates" / "dashboard.html"
 HTML_PATH = BASE / "dashboard.html"
+
+SERVE_HOST = "127.0.0.1"
+SERVE_PORT = 8765
+DASHBOARD_URL = "http://%s:%d/dashboard.html" % (SERVE_HOST, SERVE_PORT)
 
 CST = timezone(timedelta(hours=8))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -398,6 +407,7 @@ def build_payload(now, quote, bars, holidays=None) -> dict:
         "notice": notice,
         "next_kp": next_kp,
         "next_fetch": next_fetch_time(now).strftime("%H:%M"),
+        "url": DASHBOARD_URL,
     }
     return {"meta": meta, "bars": out_bars, "keypoints": kps, "sessions": sessions}
 
@@ -418,9 +428,66 @@ def atomic_write_json(path: Path, obj) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# 本地静态服务（让 FtAi 内置浏览器中的看板也能自动刷新）
+# --------------------------------------------------------------------------- #
+class _NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    """静态文件处理器：禁用缓存，接口请求不打日志。"""
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        super().end_headers()
+
+    def log_message(self, format, *args):  # noqa: A002
+        pass
+
+
+def serve() -> None:
+    """前台运行本地静态服务，仅监听 127.0.0.1。"""
+    handler = functools.partial(_NoCacheHandler, directory=str(BASE))
+    with http.server.ThreadingHTTPServer((SERVE_HOST, SERVE_PORT), handler) as httpd:
+        httpd.serve_forever()
+
+
+def server_alive(timeout: float = 1.0) -> bool:
+    try:
+        with socket.create_connection((SERVE_HOST, SERVE_PORT), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def ensure_server() -> bool:
+    """本地静态服务未运行时，后台启动一个独立进程（脱离当前进程，抓取结束后继续存活）。"""
+    if server_alive():
+        return True
+    flags = 0
+    if sys.platform == "win32":
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve()), "--serve"],
+            cwd=str(BASE), stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=flags, close_fds=True,
+        )
+    except Exception:  # noqa: BLE001
+        return False
+    for _ in range(20):
+        time.sleep(0.15)
+        if server_alive():
+            return True
+    return False
+
+
+# --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
 def main() -> int:
+    if "--serve" in sys.argv:
+        serve()
+        return 0
+
     now = datetime.now(CST)
     fetched_at = now.strftime("%Y-%m-%d %H:%M:%S")
     try:
@@ -451,6 +518,11 @@ def main() -> int:
         "bars": len(merged),
     })
     render_html(payload)
+
+    try:
+        ensure_server()
+    except Exception:  # noqa: BLE001
+        pass
 
     append_log([fetched_at, payload["meta"]["quote_time"], payload["meta"]["price"],
                 len(merged), 1, quote.get("source", "")])
