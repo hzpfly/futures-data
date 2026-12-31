@@ -1,0 +1,5 @@
+# generated outputs
+data/
+dashboard.html
+*.tmp
+*.tmp.*

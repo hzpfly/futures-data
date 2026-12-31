@@ -210,6 +210,8 @@ fi_ema = raw_fi.ewm(span=2, adjust=False).mean()
 │   ├── test_bearish_signal.py # 空头级联回测
 │   └── test_exit_rules.py     # 退出规则回测
 │
+├── wti-monitor/               # WTI 原油 15 分钟监控（独立子项目，见 wti-monitor/README.md）
+│
 └── docs/                      # 文档
     ├── README.md              # 本文件
     └── README_EIS.md          # EIS 动力系统说明
@@ -284,3 +286,11 @@ Alexander Elder:
 - *Come Into My Trading Room* (2002) — Elder Impulse System (EIS)
 
 > 本系统仅用于学习和监控，不构成投资建议。期货交易风险巨大，请谨慎操作。
+
+## 子项目：WTI 原油 15 分钟监控 (`wti-monitor/`)
+
+独立小工具（不依赖 TqSdk，仅 Python 标准库）：每 15 分钟抓取一次 NYMEX WTI 原油主连 `CL00Y`，并在看板上高亮**中国期货交易所**关键时点（日盘/夜盘开盘与收盘、小节休市、集合竞价、中金所股指与国债时点）对应的 WTI 价格，生成自包含看板 `dashboard.html`。
+
+- 详细说明：[wti-monitor/README.md](../wti-monitor/README.md)
+- 运行：`python wti-monitor/wti_watch.py`
+- 测试：`python -m unittest discover -s wti-monitor/tests -v`
