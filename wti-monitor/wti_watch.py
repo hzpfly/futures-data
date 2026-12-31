@@ -13,6 +13,8 @@ WTI 原油 15 分钟抓取 + 中国交易所关键时点标注
          data/dashboard_data.json  看板数据
          dashboard.html            自包含看板（数据内嵌）
 用法   : python wti_watch.py         抓取一次并重生成看板（自动确保本地静态服务在跑）
+         非交易时段（国内交易所未开市）会直接输出 "SKIP market closed" 并跳过抓取
+         python wti_watch.py --force 忽略交易时段检查，强制抓取一次
          python wti_watch.py --serve 仅启动本地静态服务 http://127.0.0.1:8765/
 """
 from __future__ import annotations
@@ -271,6 +273,23 @@ def night_exists(n: date, holidays: set) -> bool:
     return True
 
 
+def session_open(dt: datetime, holidays: set) -> bool:
+    """dt（北京时间）是否处于中国期货交易所交易时段（含集合竞价，不含节假日）。
+
+    - 日盘：交易日 08:55–11:30、13:00–15:15（含中金所股指 13:00 开盘、国债 15:15 收盘）
+    - 夜盘：night_exists(d) 的 20:55–23:59，以及次日 00:00–02:30（前一日夜盘延续）
+    """
+    d, t = dt.date(), dt.time()
+    if is_trading_day(d, holidays):
+        if dtime(8, 55) <= t <= dtime(11, 30) or dtime(13, 0) <= t <= dtime(15, 15):
+            return True
+    if night_exists(d, holidays) and t >= dtime(20, 55):
+        return True
+    if night_exists(d - timedelta(days=1), holidays) and t <= dtime(2, 30):
+        return True
+    return False
+
+
 # --------------------------------------------------------------------------- #
 # 关键时点
 # --------------------------------------------------------------------------- #
@@ -489,6 +508,14 @@ def main() -> int:
         return 0
 
     now = datetime.now(CST)
+    if "--force" not in sys.argv:
+        try:
+            if not session_open(now, load_holidays()):
+                print("SKIP market closed %s" % now.strftime("%Y-%m-%d %H:%M"))
+                return 0
+        except Exception:  # noqa: BLE001
+            pass
+
     fetched_at = now.strftime("%Y-%m-%d %H:%M:%S")
     try:
         quote = fetch_quote()

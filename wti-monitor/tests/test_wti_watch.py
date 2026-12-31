@@ -186,5 +186,41 @@ class TestSessionsAndPayload(unittest.TestCase):
         self.assertEqual(meta["next_kp"]["dt"], "2027-01-04 08:55")
 
 
+class TestSessionOpen(unittest.TestCase):
+    def test_day_session_and_lunch_break(self):
+        day = date(2026, 12, 31)  # Thursday, trading day
+        self.assertTrue(w.session_open(dt(day, 9, 0), HOLIDAYS))
+        self.assertTrue(w.session_open(dt(day, 11, 30), HOLIDAYS))
+        self.assertFalse(w.session_open(dt(day, 11, 45), HOLIDAYS))  # lunch
+        self.assertFalse(w.session_open(dt(day, 12, 30), HOLIDAYS))
+        self.assertTrue(w.session_open(dt(day, 13, 1), HOLIDAYS))
+        self.assertTrue(w.session_open(dt(day, 15, 15), HOLIDAYS))
+        self.assertFalse(w.session_open(dt(day, 15, 30), HOLIDAYS))
+        self.assertFalse(w.session_open(dt(day, 8, 30), HOLIDAYS))
+
+    def test_night_session_evening_and_tail(self):
+        # 2026-12-30 (Wed) evening night session exists -> 00:00-02:30 on 12-31 belongs to it
+        self.assertTrue(w.session_open(dt(date(2026, 12, 30), 21, 0), HOLIDAYS))
+        self.assertTrue(w.session_open(dt(date(2026, 12, 31), 1, 0), HOLIDAYS))
+        self.assertTrue(w.session_open(dt(date(2026, 12, 31), 2, 30), HOLIDAYS))
+        self.assertFalse(w.session_open(dt(date(2026, 12, 31), 2, 45), HOLIDAYS))
+        self.assertFalse(w.session_open(dt(date(2026, 12, 30), 18, 0), HOLIDAYS))
+
+    def test_holiday_eve_has_no_night_session(self):
+        # 2026-12-31 evening: next day Jan 1 holiday -> no night session
+        self.assertFalse(w.session_open(dt(date(2026, 12, 31), 21, 0), HOLIDAYS))
+        self.assertFalse(w.session_open(dt(date(2027, 1, 1), 1, 0), HOLIDAYS))
+        # Jan 1 itself is a holiday -> no day session
+        self.assertFalse(w.session_open(dt(date(2027, 1, 1), 10, 0), HOLIDAYS))
+
+    def test_friday_night_spills_into_saturday_and_monday_has_no_tail(self):
+        self.assertTrue(w.session_open(dt(date(2026, 12, 25), 21, 0), HOLIDAYS))   # Friday evening
+        self.assertTrue(w.session_open(dt(date(2026, 12, 26), 1, 30), HOLIDAYS))   # Saturday early morning
+        self.assertFalse(w.session_open(dt(date(2026, 12, 26), 10, 0), HOLIDAYS))  # Saturday day
+        self.assertFalse(w.session_open(dt(date(2026, 12, 27), 21, 0), HOLIDAYS))  # Sunday evening
+        self.assertFalse(w.session_open(dt(date(2027, 1, 4), 1, 0), HOLIDAYS))     # Monday early morning
+        self.assertTrue(w.session_open(dt(date(2027, 1, 4), 9, 30), HOLIDAYS))
+
+
 if __name__ == "__main__":
     unittest.main()
