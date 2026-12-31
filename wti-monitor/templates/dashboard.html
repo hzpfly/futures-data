@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="120">
+<title>WTI 原油 · 中国交易所关键时点</title>
+<style>
+:root{
+  --bg:#070b14;
+  --panel:rgba(16,24,42,.78);
+  --line:rgba(255,255,255,.075);
+  --text:#e9eef9;
+  --muted:#8a97b0;
+  --dim:#5d6a82;
+  --gold:#f2c14e;
+  --up:#f6465d;
+  --down:#0ecb81;
+  --blue:#5b8cff;
+  --violet:#9d7bff;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(1100px 560px at 12% -12%, rgba(91,140,255,.16), transparent 60%),
+    radial-gradient(900px 480px at 92% -6%, rgba(242,193,78,.10), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 22px 44px}
+
+/* header */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;padding-bottom:20px}
+.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--gold);font-weight:700}
+h1{margin:6px 0 6px;font-size:26px;font-weight:700;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:12.5px}
+.quote{text-align:right;min-width:230px}
+.price-row{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
+.price{font-size:50px;font-weight:700;letter-spacing:-1.5px;line-height:1;font-variant-numeric:tabular-nums;
+  font-family:"Bahnschrift","DIN Alternate","Segoe UI",sans-serif}
+.unit{color:var(--muted);font-size:12px}
+.chg-row{margin-top:8px;display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.chg{font-weight:700;font-size:15px;padding:3px 10px;border-radius:999px;font-variant-numeric:tabular-nums}
+.chg.up{color:var(--up);background:rgba(246,70,93,.12)}
+.chg.down{color:var(--down);background:rgba(14,203,129,.12)}
+.qtime{color:var(--dim);font-size:12px}
+
+.notice{display:none;margin:0 0 16px;padding:10px 14px;border-radius:12px;border:1px solid rgba(242,193,78,.32);
+  background:rgba(242,193,78,.08);color:#f6d98a;font-size:13px}
+.notice.show{display:block}
+
+/* quote strip */
+.strip{display:grid;grid-template-columns:repeat(6,1fr);background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;overflow:hidden}
+.cell{padding:14px 16px;border-right:1px solid var(--line);min-width:0}
+.cell:last-child{border-right:0}
+.cl{font-size:11px;color:var(--muted);letter-spacing:.06em}
+.cv2{margin-top:4px;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.wide .cv2{font-size:13px;font-weight:500;color:#d5deee}
+.cell.wide .cv2 b{color:var(--gold);font-weight:700;margin-right:4px}
+
+/* cards */
+.card{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 18px 14px}
+.card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+h2{margin:0;font-size:16px;font-weight:650;letter-spacing:.01em}
+.hint{color:var(--muted);font-size:12px;margin-top:3px}
+
+.seg{display:inline-flex;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:5px 12px;border-radius:8px;cursor:pointer}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:rgba(242,193,78,.16);color:var(--gold);font-weight:600}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;padding:5px 11px;
+  border-radius:9px;cursor:pointer}
+.tab:hover{color:var(--text)}
+.tab.on{color:#1b1505;background:var(--gold);border-color:var(--gold);font-weight:700}
+.tab i{font-style:normal;font-size:10px;margin-left:5px;opacity:.75}
+
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin:12px 0 4px;color:var(--muted);font-size:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:10px;border-radius:3px;display:inline-block}
+.sw.day{background:rgba(91,140,255,.30)}
+.sw.night{background:rgba(242,193,78,.30)}
+.sw.kp{background:var(--gold);width:8px;height:8px;border-radius:50%}
+.sw.up{background:var(--up);width:8px;height:8px}
+.sw.down{background:var(--down);width:8px;height:8px}
+
+.canvas-wrap{position:relative;margin-top:6px}
+canvas{display:block;width:100%;height:430px}
+.tip{position:absolute;display:none;pointer-events:none;z-index:5;min-width:168px;padding:10px 12px;border-radius:12px;
+  background:rgba(10,16,30,.96);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:12px}
+.tip-t{color:var(--muted);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.tip-grid{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:2px 10px;font-variant-numeric:tabular-nums}
+.tip-grid span{color:var(--dim)}
+.tip-v{color:var(--muted);margin-top:5px}
+.tip-k{margin-top:6px;color:var(--gold)}
+
+/* table */
+.table-wrap{margin-top:12px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-size:11px;font-weight:600;color:var(--dim);text-align:left;letter-spacing:.06em;padding:8px 12px;
+  border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.045);font-size:13.5px;white-space:nowrap}
+th.r,td.r{text-align:right}
+tbody tr:last-child td{border-bottom:0}
+tr.key td{background:rgba(242,193,78,.045)}
+tr.key td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+tr.pending{opacity:.52}
+td.t{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.02em}
+.num{font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:9px;vertical-align:1px}
+.dot.day{background:var(--blue)}
+.dot.night{background:var(--gold)}
+.dot.cffex{background:var(--violet)}
+.up{color:var(--up)}
+.down{color:var(--down)}
+.st{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid transparent}
+.st.ok{color:#93a4c0;border-color:rgba(255,255,255,.12)}
+.st.wait{color:var(--gold);border-color:rgba(242,193,78,.35)}
+.st.na{color:var(--dim);border-color:rgba(255,255,255,.08)}
+.ap{color:var(--dim);margin-right:2px}
+
+footer{margin-top:18px;color:var(--dim);font-size:12px;line-height:1.9}
+footer b{color:var(--muted);font-weight:600}
+
+@media (max-width:900px){
+  .strip{grid-template-columns:repeat(3,1fr)}
+  .cell:nth-child(3n){border-right:0}
+  .price{font-size:40px}
+}
+@media (max-width:560px){
+  .strip{grid-template-columns:repeat(2,1fr)}
+  .cell{border-right:0}
+  .wrap{padding:18px 12px 32px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="eyebrow">WTI CRUDE · NYMEX CL</div>
+      <h1>WTI 原油 · 中国交易所关键时点</h1>
+      <div class="sub">每 15 分钟自动抓取 · 北京时间 · 关键时点价格 = 对应 15 分钟 K 线收盘价</div>
+    </div>
+    <div class="quote">
+      <div class="price-row"><span id="price" class="price">--</span><span class="unit">USD/桶</span></div>
+      <div class="chg-row"><span id="chg" class="chg">--</span><span id="qtime" class="qtime"></span></div>
+    </div>
+  </header>
+
+  <div id="notice" class="notice"></div>
+
+  <section id="strip" class="strip"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>15 分钟走势</h2>
+        <div class="hint">阴影为国内交易时段（蓝 = 日盘 09:00–15:00，金 = 夜盘 21:00–02:30）· 金色竖线 = 关键时点，标签为该时点 WTI 价</div>
+      </div>
+      <div id="rangeBtns" class="seg">
+        <button data-days="1">1 日</button>
+        <button data-days="3" class="on">3 日</button>
+        <button data-days="5">5 日</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="sw day"></i>日盘 09:00–15:00</span>
+      <span><i class="sw night"></i>夜盘 21:00–02:30</span>
+      <span><i class="sw kp"></i>关键时点（开盘 / 收盘）</span>
+      <span><i class="sw up"></i>收涨</span>
+      <span><i class="sw down"></i>收跌</span>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="chart"></canvas>
+      <div id="tip" class="tip"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>关键时点价格</h2>
+        <div class="hint">按北京时间逐日列出；金色行 = 开盘 / 收盘等重点时点；“≈” 表示以紧邻的上一根 15 分钟 K 线收盘价近似（如 08:55 集合竞价取 08:45 收盘）</div>
+      </div>
+      <div id="dateTabs" class="tabs"></div>
+    </div>
+    <div class="table-wrap">
+      <table id="kpTable"></table>
+    </div>
+  </section>
+
+  <footer>
+    <b>数据源</b>　15 分钟 K 线：东方财富 NYMEX 原油主连（CL00Y）；实时快照：新浪财经 hf_CL（备用：腾讯财经、东方财富）。所有时间均为北京时间（CST）。<br>
+    <b>说明</b>　关键时点为国内期货交易所交易时间：商品日盘 09:00–11:30、13:30–15:00，夜盘 21:00 起（多数品种 23:00 收，有色 01:00 收，贵金属 / 原油 02:30 收）；中金所股指 09:30–11:30、13:00–15:00，国债至 15:15。红涨绿跌为国内习惯。<br>
+    <b>更新</b>　每 15 分钟自动抓取（Windows 计划任务 WTI_15min_Monitor），本页每 2 分钟自动刷新；最近抓取 <span id="upd"></span>（快照来源 <span id="src"></span>）。<br>
+    <b>文件</b>　历史数据 data/wti_15m.csv · 抓取日志 data/fetch_log.csv · 脚本 wti_watch.py
+  </footer>
+</div>
+
+<script id="payload" type="application/json">__PAYLOAD_JSON__</script>
+<script>
+(function(){
+  'use strict';
+  var DATA = JSON.parse(document.getElementById('payload').textContent);
+  var M = DATA.meta;
+  var $ = function(s, r){ return (r || document).querySelector(s); };
+  var fmt = function(v, d){ return (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(d === undefined ? 2 : d); };
+  var signed = function(v, d){ return (Number(v) > 0 ? '+' : '') + Number(v).toFixed(d === undefined ? 2 : d); };
+  var num = function(v){ return (v === null || v === undefined) ? '—' : Number(v).toLocaleString('en-US'); };
+  var pad2 = function(n){ return (n < 10 ? '0' : '') + n; };
+
+  function addDays(iso, n){
+    var p = iso.split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function cstParts(ts){
+    var d = new Date(ts + 8 * 3600000);
+    return {y:d.getUTCFullYear(), m:d.getUTCMonth() + 1, d:d.getUTCDate(), h:d.getUTCHours(), mi:d.getUTCMinutes()};
+  }
+  var DOW = ['周日','周一','周二','周三','周四','周五','周六'];
+  function dateLabel(iso){
+    var p = iso.split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return p[1] + '-' + p[2] + ' ' + DOW[d.getUTCDay()];
+  }
+
+  /* ---------------- header & strip ---------------- */
+  function initHeader(){
+    $('#price').textContent = fmt(M.price);
+    var chg = $('#chg');
+    if (M.change === null || M.change === undefined) {
+      chg.style.display = 'none';
+    } else {
+      chg.textContent = signed(M.change) + '  ' + signed(M.pct) + '%';
+      chg.className = 'chg ' + (M.change >= 0 ? 'up' : 'down');
+    }
+    $('#qtime').textContent = '报价 ' + (M.quote_time || '').slice(5, 16) + ' · 抓取 ' + (M.updated || '').slice(11, 19);
+    $('#upd').textContent = M.updated;
+    $('#src').textContent = M.source || '—';
+
+    var amp = '—';
+    if (M.high !== null && M.low !== null && M.prev_settle) {
+      amp = ((M.high - M.low) / M.prev_settle * 100).toFixed(2) + '%';
+    }
+    var cells = [
+      ['今开', fmt(M.open)],
+      ['最高', fmt(M.high)],
+      ['最低', fmt(M.low)],
+      ['昨结', fmt(M.prev_settle)],
+      ['日内振幅', amp],
+      ['下一关键时点', M.next_kp ? '<b>' + M.next_kp.dt.slice(5) + '</b> ' + M.next_kp.label : '—', 1]
+    ];
+    $('#strip').innerHTML = cells.map(function(c){
+      return '<div class="cell' + (c[2] ? ' wide' : '') + '"><div class="cl">' + c[0] + '</div><div class="cv2">' + c[1] + '</div></div>';
+    }).join('');
+
+    var noticeText = M.notice || '';
+    if (Date.now() - M.updated_ts > 45 * 60000) {
+      noticeText = '数据已超过 45 分钟未更新（' + (M.updated || '') + '），请检查计划任务 WTI_15min_Monitor 是否在运行。' + (noticeText ? ' ' + noticeText : '');
+    }
+    if (noticeText) {
+      var n = $('#notice');
+      n.textContent = '⚠ ' + noticeText;
+      n.classList.add('show');
+    }
+  }
+
+  /* ---------------- chart ---------------- */
+  var cv = $('#chart');
+  var ctx = cv.getContext('2d');
+  var tip = $('#tip');
+  var CH = 430, rangeDays = 3, hover = null, view = null;
+
+  function currentBars(){
+    var lastDate = DATA.bars.length ? DATA.bars[DATA.bars.length - 1].t.slice(0, 10) : M.today;
+    var startDate = addDays(lastDate, -(rangeDays - 1));
+    return DATA.bars.filter(function(b){ return b.t.slice(0, 10) >= startDate; });
+  }
+
+  function niceTicks(min, max, n){
+    var span = (max - min) || 1;
+    var step0 = span / n;
+    var mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    var norm = step0 / mag;
+    var step = mag * (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10);
+    var lo = Math.floor(min / step) * step;
+    var hi = Math.ceil(max / step) * step;
+    var out = [], cnt = Math.round((hi - lo) / step), i;
+    for (i = 0; i <= cnt; i++) out.push(Math.round((lo + i * step) * 1e6) / 1e6);
+    return out;
+  }
+
+  function roundRect(x, y, w, h, r, fill){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function draw(){
+    var W = cv.clientWidth, H = CH;
+    if (!W) return;
+    var dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    var bars = currentBars();
+    var padL = 4, padR = 66, padT = 52, padB = 26;
+    var x0 = padL, x1 = W - padR, y0 = padT, y1 = H - padB;
+    var plotW = x1 - x0, plotH = y1 - y0;
+    if (!bars.length) {
+      ctx.fillStyle = '#6b7890'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('暂无 15 分钟数据', W / 2, H / 2);
+      view = null;
+      return;
+    }
+    var t0 = bars[0].ts - 900000, t1 = bars[bars.length - 1].ts + 900000;
+    var X = function(ts){ return x0 + (ts - t0) / (t1 - t0) * plotW; };
+
+    var kps = DATA.keypoints.filter(function(k){
+      return k.mark && k.price !== null && k.price !== undefined && k.ts >= t0 && k.ts <= t1;
+    });
+
+    var pmin = Infinity, pmax = -Infinity, i;
+    for (i = 0; i < bars.length; i++) {
+      if (bars[i].l < pmin) pmin = bars[i].l;
+      if (bars[i].h > pmax) pmax = bars[i].h;
+    }
+    kps.forEach(function(k){ if (k.price < pmin) pmin = k.price; if (k.price > pmax) pmax = k.price; });
+    if (M.price !== null && M.price !== undefined) { pmin = Math.min(pmin, M.price); pmax = Math.max(pmax, M.price); }
+    var padP = (pmax - pmin) * 0.08 || 0.5;
+    pmin -= padP; pmax += padP;
+    var Y = function(p){ return y1 - (p - pmin) / (pmax - pmin) * plotH; };
+
+    /* horizontal grid + price labels */
+    ctx.font = '11px ui-monospace, Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    niceTicks(pmin, pmax, 5).forEach(function(v){
+      if (v < pmin || v > pmax) return;
+      var y = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.055)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.fillStyle = '#77849c'; ctx.textAlign = 'left';
+      ctx.fillText(v.toFixed(2), x1 + 8, y);
+    });
+
+    /* session shading */
+    DATA.sessions.forEach(function(s){
+      var a = Math.max(s.start, t0), b = Math.min(s.end, t1);
+      if (b <= a) return;
+      ctx.fillStyle = s.kind === 'night' ? 'rgba(242,193,78,0.05)' : 'rgba(91,140,255,0.06)';
+      ctx.fillRect(X(a), y0, X(b) - X(a), plotH);
+    });
+
+    /* vertical time grid (aligned to Beijing time) */
+    var H6 = 6 * 3600000, OFF = 8 * 3600000;
+    for (var t = Math.ceil((t0 + OFF) / H6) * H6 - OFF; t <= t1; t += H6) {
+      var p = cstParts(t);
+      var xx = Math.round(X(t)) + 0.5;
+      ctx.strokeStyle = p.h === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xx, y0); ctx.lineTo(xx, y1); ctx.stroke();
+      if (p.h === 0) {
+        ctx.fillStyle = '#93a0b8'; ctx.font = '600 11px "Segoe UI",sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText(pad2(p.m) + '-' + pad2(p.d), xx + 4, y1 + 13);
+      } else if (p.h === 12) {
+        ctx.fillStyle = '#5f6c84'; ctx.font = '10px ui-monospace, Consolas, monospace'; ctx.textAlign = 'center';
+        ctx.fillText('12:00', xx, y1 + 13);
+      }
+    }
+
+    /* candles */
+    var step = plotW / ((t1 - t0) / 900000);
+    var bw = Math.max(1.5, Math.min(9, step * 0.62));
+    bars.forEach(function(b){
+      var x = X(b.ts);
+      var col = b.c >= b.o ? '#f6465d' : '#0ecb81';
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, Y(b.h)); ctx.lineTo(x, Y(b.l)); ctx.stroke();
+      var yo = Y(b.o), yc = Y(b.c);
+      ctx.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
+    });
+
+    /* last price line + badge */
+    var lastPrice = (M.price !== null && M.price !== undefined) ? M.price : bars[bars.length - 1].c;
+    var lpY = Math.round(Y(lastPrice)) + 0.5;
+    ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, lpY); ctx.lineTo(x1, lpY); ctx.stroke();
+    ctx.setLineDash([]);
+    drawBadge(x1 + 4, lpY, fmt(lastPrice), '#f2c14e', '#1a1405', W);
+
+    /* key point markers */
+    var tags = [];
+    kps.forEach(function(k){
+      var x = X(k.ts);
+      ctx.strokeStyle = 'rgba(242,193,78,0.38)';
+      ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, y0); ctx.lineTo(Math.round(x) + 0.5, y1); ctx.stroke();
+      ctx.setLineDash([]);
+      var y = Y(k.price);
+      ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#0a1020'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      tags.push({x: x, k: k});
+    });
+
+    /* tags in two rows, avoid overlap */
+    var rowEnd = [-1e9, -1e9];
+    ctx.font = '600 11px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.textBaseline = 'middle';
+    tags.forEach(function(tg){
+      var k = tg.k;
+      var txt = k.time + ' ' + (k.short || '') + ' ' + k.price.toFixed(2);
+      var tw = ctx.measureText(txt).width + 14;
+      var row = 0;
+      if (tg.x - rowEnd[0] < tw + 6) row = 1;
+      if (row === 1 && tg.x - rowEnd[1] < tw + 6) return;
+      rowEnd[row] = tg.x + tw / 2;
+      var bx = tg.x - tw / 2;
+      if (bx < 2) bx = 2;
+      if (bx + tw > x1) bx = x1 - tw;
+      var by = row === 0 ? 11 : 29;
+      roundRect(bx, by - 9, tw, 18, 5, 'rgba(242,193,78,0.92)');
+      ctx.fillStyle = '#1b1405'; ctx.textAlign = 'left';
+      ctx.fillText(txt, bx + 7, by);
+    });
+
+    /* hover crosshair */
+    if (hover && hover.bar) {
+      var bxh = Math.round(X(hover.bar.ts)) + 0.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(bxh, y0); ctx.lineTo(bxh, y1); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    view = {bars: bars, x0: x0, x1: x1, y0: y0, y1: y1, t0: t0, t1: t1};
+  }
+
+  function drawBadge(x, y, text, bg, fg, W){
+    ctx.font = '700 11px ui-monospace, Consolas, monospace';
+    var tw = ctx.measureText(text).width + 10;
+    var bx = Math.min(x, W - tw - 1);
+    roundRect(bx, y - 9, tw, 18, 4, bg);
+    ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + 5, y);
+  }
+
+  function nearestBar(mx){
+    if (!view) return null;
+    var ts = view.t0 + (mx - view.x0) / (view.x1 - view.x0) * (view.t1 - view.t0);
+    var best = null, bd = Infinity;
+    view.bars.forEach(function(b){
+      var d = Math.abs(b.ts - ts);
+      if (d < bd) { bd = d; best = b; }
+    });
+    return best;
+  }
+
+  function clearHover(){ hover = null; tip.style.display = 'none'; draw(); }
+
+  cv.addEventListener('mousemove', function(e){
+    if (!view) return;
+    var r = cv.getBoundingClientRect();
+    var mx = e.clientX - r.left, my = e.clientY - r.top;
+    if (mx < view.x0 || mx > view.x1 || my < view.y0 || my > view.y1) {
+      if (hover) clearHover();
+      return;
+    }
+    var b = nearestBar(mx);
+    if (!b) return;
+    hover = {bar: b};
+    draw();
+    showTip(b, mx, my);
+  });
+  cv.addEventListener('mouseleave', function(){ if (hover) clearHover(); });
+
+  function showTip(b, mx, my){
+    var k = null;
+    for (var i = 0; i < DATA.keypoints.length; i++) {
+      if (DATA.keypoints[i].dt === b.t) { k = DATA.keypoints[i]; break; }
+    }
+    tip.innerHTML =
+      '<div class="tip-t">' + b.t + '</div>' +
+      '<div class="tip-grid"><span>开</span><b>' + fmt(b.o) + '</b><span>高</span><b>' + fmt(b.h) + '</b>' +
+      '<span>低</span><b>' + fmt(b.l) + '</b><span>收</span><b class="' + (b.c >= b.o ? 'up' : 'down') + '">' + fmt(b.c) + '</b></div>' +
+      '<div class="tip-v">成交量 ' + num(b.v) + '</div>' +
+      (k ? '<div class="tip-k">◆ ' + k.time + ' ' + k.label + '</div>' : '');
+    tip.style.display = 'block';
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = mx + 16, top = my - th - 12;
+    if (left + tw > cv.clientWidth) left = mx - tw - 16;
+    if (left < 0) left = 0;
+    if (top < 0) top = my + 16;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#rangeBtns button'), function(btn){
+    btn.addEventListener('click', function(){
+      rangeDays = Number(btn.dataset.days);
+      Array.prototype.forEach.call(document.querySelectorAll('#rangeBtns button'), function(b){
+        b.classList.toggle('on', b === btn);
+      });
+      draw();
+    });
+  });
+
+  /* ---------------- key point table ---------------- */
+  var allDates = [];
+  DATA.keypoints.forEach(function(k){
+    if (k.date <= M.today && allDates.indexOf(k.date) < 0) allDates.push(k.date);
+  });
+  allDates.sort().reverse();
+  var curDate = allDates.indexOf(M.today) >= 0 ? M.today : (allDates[0] || M.today);
+
+  function renderTabs(){
+    $('#dateTabs').innerHTML = allDates.map(function(d){
+      return '<button class="tab' + (d === curDate ? ' on' : '') + '" data-d="' + d + '">' +
+             dateLabel(d) + (d === M.today ? '<i>今天</i>' : '') + '</button>';
+    }).join('');
+  }
+
+  function renderTable(){
+    var rows = DATA.keypoints.filter(function(k){ return k.date === curDate; });
+    var h = '<thead><tr><th>时点</th><th>事件</th><th class="r">WTI 价格 (USD/桶)</th><th class="r">较上一时点</th><th>状态</th></tr></thead><tbody>';
+    rows.forEach(function(k){
+      var cls = [];
+      if (k.key) cls.push('key');
+      if (k.status === 'pending') cls.push('pending');
+      var price = '—';
+      if (k.price !== null && k.price !== undefined) {
+        price = (k.approx ? '<span class="ap">≈</span>' : '') + fmt(k.price);
+      }
+      var dl = '<span style="color:#5d6a82">—</span>';
+      if (k.delta !== null && k.delta !== undefined) {
+        dl = '<span class="' + (k.delta >= 0 ? 'up' : 'down') + '">' + signed(k.delta) + ' (' + signed(k.pct) + '%)</span>';
+      }
+      var st = k.status === 'pending'
+        ? '<span class="st wait">待观察</span>'
+        : (k.price === null || k.price === undefined
+            ? '<span class="st na">无数据</span>'
+            : '<span class="st ok">已记录</span>');
+      h += '<tr class="' + cls.join(' ') + '">' +
+           '<td class="t">' + k.time + '</td>' +
+           '<td><span class="dot ' + k.group + '"></span>' + k.label + '</td>' +
+           '<td class="r num">' + price + '</td>' +
+           '<td class="r num">' + dl + '</td>' +
+           '<td>' + st + '</td></tr>';
+    });
+    h += '</tbody>';
+    $('#kpTable').innerHTML = h;
+  }
+
+  $('#dateTabs').addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button[data-d]') : null;
+    if (!btn) return;
+    curDate = btn.dataset.d;
+    renderTabs();
+    renderTable();
+  });
+
+  /* ---------------- boot ---------------- */
+  var rt = null;
+  window.addEventListener('resize', function(){ clearTimeout(rt); rt = setTimeout(draw, 80); });
+
+  initHeader();
+  renderTabs();
+  renderTable();
+  draw();
+})();
+</script>
+</body>
+</html>
